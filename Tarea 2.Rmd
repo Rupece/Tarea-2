@@ -1,0 +1,953 @@
+---
+title: ""
+author: ""
+date: ""
+output:
+  pdf_document:
+    latex_engine: xelatex  
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, eval = TRUE, warnings = FALSE)
+
+library(readxl)
+library(scales)
+library(kableExtra)
+library(knitr)
+library(tidyverse)
+library(tidyr)
+library(mFilter)   
+library(vars)    
+library(xtable)
+```
+\newpage
+
+## 3. Estudie el consumo agregado en México y de algún otro país (Eq 5: España) siguiendo estos pasos: **[3 horas, 0.5 puntos cada inciso]**
+
+### a. Obtenga, del Inegi, datos trimestrales de México, para C, el consumo agregado, Cs, el consumo agregado de servicios , Cb, el consumo agregado de bienes, de Y, el producto agregado, de I, la inversión agregada, de G, el gasto del gobierno y de NX, las exportaciones netas,  entre 1980 y el cuarto trimestre de 2025, EN TÉRMINOS REALES.
+
+Los datos para el PIB y sus componentes de México se sacan del INEGI. Por su parte, para el caso de España, se sacan de las estadísticas del Banco de España.
+
+
+```{r Set up ,message=FALSE, warning=FALSE}
+ruta <- setwd("C:/Users/Rupec/OneDrive/Escritorio/ME/Segundo semestre/Macroeconomia II/2. Consumo/Tarea 2") # directorio de la computadora
+# Se usa una función específica para la visualización de los datos
+source("C:/Users/Rupec/OneDrive/Escritorio/R/graf_excel.R")
+```
+
+```{r Descarga y procesamiento de datos de consumo MX y ESp ,message=FALSE, warning=FALSE}
+mx <- read_excel("PIB y componentes MX.xlsx", sheet = "PIB")
+esp <- read_excel("PIB y componentes ESP.xlsx", sheet = "Sheet1")
+```
+
+### b. Grafíque dichas series de tiempo juntas para compáralas visualmente.  (Compare la gráfica de las variables (de las que son siempre positivas) en dos versiones: a) su valor real original, y b) después de sacarles el logaritmo natural).
+
+En la gráfica 1 y 2, vemos las series de tiempo para Mexico y España, respectivamente.
+
+```{r Graficas PIB y componentes ,message=FALSE, warning=FALSE}
+
+# Crear objeto ts multivariado
+mex_ts <- ts(
+  data = mx[, c("Y", "C", "Cb", "Cs", "I", "G", "XN")],
+  start = c(1993, 1),
+  frequency = 4
+)
+
+esp_ts <- ts(
+  data = esp[, c("Y", "C", "Cb", "Cs", "I", "G", "XN")],
+  start = c(1995, 1),
+  frequency = 4
+)
+
+mex_ts <- mex_ts/1000
+
+esp_ts <- esp_ts/1000
+
+grafica_excel(mex_ts,mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11","#FFD60A"),y_break_by =2000,posicion_leyenda = c(0.15,0.70),date_breaks = "2 years",, grosor_linea = 0.6, titulo = "Gráfica 1:PIB y sus componentes para México",subtitulo = "Miles de millones de pesos constantes de 2018", fuente = "Fuente: elaboración propia con datos de INEGI")
+
+grafica_excel(esp_ts,mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11","#FFD60A"),y_break_by = 50,date_breaks = "2 years",posicion_leyenda = c(0.15,0.70), grosor_linea = 0.6, titulo = "Gráfica 2:PIB y sus componentes para España",subtitulo = "Miles de millones de euros constantes de 2020", fuente = "Fuente: elaboración propia con datos del  Instituto Nacional de Estadísticas (INE)")
+```
+
+Para el caso de las exportaciones netas, como es una variable que puede variar entre valores negativos y positivos, esta se omite para las variables en logaritmo natural. Las gráficas 3 y 4 muestran las gráficas del PIB y sus componentes en logaritmo natural para México y España, respectivamente.
+
+```{r Logaritmos y graficas ,message=FALSE, warning=FALSE}
+mex_ts_2 <- mex_ts[,-7]
+esp_ts_2 <- esp_ts[,-7]
+
+mex_ts_log <- log(mex_ts_2)
+esp_ts_log <- log(esp_ts_2)
+
+grafica_excel(mex_ts_log,mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11"),y_break_by = 0.5,date_breaks = "2 years", grosor_linea = 0.6,posicion_leyenda = c(0.15,0.70), titulo = "Gráfica 3:PIB y sus componentes para México",subtitulo = "Logaritmo natural", fuente = "Fuente: elaboración propia con datos de INEGI")
+grafica_excel(esp_ts_log,mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11"),posicion_leyenda = c(0.15,0.70),y_break_by = 0.5,date_breaks = "2 years", grosor_linea = 0.6, titulo = "Gráfica 4:PIB y sus componentes para España",subtitulo = "Logaritmo natural", fuente = "Fuente: elaboración propia con datos del  Instituto Nacional de Estadísticas (INE)")
+```
+
+### c. Construya las versiones filtradas (también llamadas cíclicas o después de eliminar la tendencia) de estas mismas series, de la siguiente forma: 
+
+#### c.1. Construya la tasa de crecimiento, de todas estas series. Grafique las series juntas para identificar sus movimientos comunes. Obtenga la matriz de varianzas y covarianzas de las series.
+
+```{r Tasas de crecimiento,message=FALSE, warning=FALSE}
+mex_growth_ts <- ts(
+  100 * (mex_ts / stats::lag(mex_ts, -4) - 1),
+  start = start(mex_ts),
+  frequency = frequency(mex_ts)
+)
+
+esp_growth_ts <- ts(
+  100 * (esp_ts / stats::lag(esp_ts, -4) - 1),
+  start = start(esp_ts),
+  frequency = frequency(esp_ts)
+)
+
+grafica_excel(mex_growth_ts[,-7],mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11"),y_break_by =10, nombres = c("Y","C","Cb","Cs","I","G"),date_breaks = "2 years", grosor_linea = 0.6, titulo = "Gráfica 5:PIB y sus componentes para México",subtitulo = "Variación anual en porciento", fuente = "Fuente: elaboración propia con datos de INEGI")
+grafica_excel(esp_growth_ts[,-7],mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11"),y_break_by =10, nombres = c("Y","C","Cb","Cs","I","G"),date_breaks = "2 years", grosor_linea = 0.6, titulo = "Gráfica 6:PIB y sus componentes para España",subtitulo = "Variación anual en porciento", fuente = "Fuente: elaboración propia con datos del  Instituto Nacional de Estadísticas (INE)")
+```
+
+Las matrices de varianzas-covarianzas son:
+
+```{r Matriz var-cov ,message=FALSE, warning=FALSE}
+cov_mex_growth <- cov(na.omit(mex_growth_ts))
+cov_esp_growth <- cov(na.omit(esp_growth_ts))
+
+cov_matrix_mx <- matrix(
+  c(
+    18.133154,   18.433381,   18.410556,   18.326276,    37.564371,   2.596141,   -171.96748,
+    18.433381,   21.608848,   20.818777,   22.252535,    37.749410,   2.253627,   -321.10767,
+    18.410556,   20.818777,   27.030900,   14.099775,    35.933968,   1.505414,    -21.83696,
+    18.326276,   22.252535,   14.099775,   30.673844,    39.439503,   3.022407,   -634.74596,
+    37.564371,   37.749410,   35.933968,   39.439503,   110.181700,   8.335311,   -707.09759,
+     2.596141,    2.253627,    1.505414,    3.022407,     8.335311,   4.244895,     31.86138,
+  -171.967479, -321.107672,  -21.836964, -634.745956,  -707.097588,  31.861376, 1102780.34312
+  ),
+  nrow = 7, ncol = 7, byrow = TRUE
+)
+
+vars <- c("Y", "C", "Cb", "Cs", "I", "G", "XN")
+rownames(cov_matrix_mx) <- vars
+colnames(cov_matrix_mx) <- vars
+
+knitr::kable(cov_matrix_mx, digits = 3, caption = "Matriz de Covarianzas - México")
+
+cov_matrix_esp <- matrix(
+  c(
+     25.18321,  21.98697,   12.442005,  29.15113,   41.17441,   10.091947,     1.14499,
+     21.98697,  20.06333,   11.838678,  26.26750,   35.79727,   10.131624,    19.52839,
+     12.44201,  11.83868,   10.474162,  12.99082,   25.34235,    8.467584,   -28.33621,
+     29.15113,  26.26750,   12.990822,  36.23779,   43.88568,   11.495021,    53.78674,
+     41.17441,  35.79727,   25.342350,  43.88568,   93.99622,   17.184138,  -305.72947,
+     10.09195,  10.13162,    8.467584,  11.49502,   17.18414,   15.294928,   -68.65091,
+      1.14499,  19.52839,  -28.336212,  53.78674, -305.72947,  -68.650906, 155245.84511
+  ),
+  nrow = 7, ncol = 7, byrow = TRUE
+)
+
+vars <- c("Y", "C", "Cb", "Cs", "I", "G", "XN")
+rownames(cov_matrix_esp) <- vars
+colnames(cov_matrix_esp) <- vars
+
+knitr::kable(cov_matrix_esp, digits = 3, caption = "Matriz de Covarianzas — España")
+
+```
+
+#### c.2. Construya la versión filtrada de las series, usando un filtro HP (la idea es tomar la llamada parte cíclica). Grafique las series juntas para identificar sus movimientos comunes.
+
+```{r HP,message=FALSE, warning=FALSE}
+mex_hp_ts <- ts(
+  apply(mex_ts_log, 2, function(x) hpfilter(x, freq = 1600)$cycle),
+  start = start(mex_ts_log),
+  frequency = frequency(mex_ts_log)
+)
+
+esp_hp_ts <- ts(
+  apply(esp_ts_log, 2, function(x) hpfilter(x, freq = 1600)$cycle),
+  start = start(esp_ts_log),
+  frequency = frequency(esp_ts_log)
+)
+
+
+grafica_excel(mex_hp_ts,mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11"),posicion_leyenda = c(0.15,0.30),y_break_by = 0.1, nombres = c("Y","C","Cb","Cs","I","G"),date_breaks = "2 years", grosor_linea = 0.6, titulo = "Gráfica 7:Componentes ciclicos filtro HP del PIB para  México",subtitulo = "Variación anual en porciento", fuente = "Fuente: estimaciones propias con datos de INEGI")
+grafica_excel(esp_hp_ts,mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11"),posicion_leyenda = c(0.15,0.30),y_break_by = 0.1, nombres = c("Y","C","Cb","Cs","I","G"),date_breaks = "2 years", grosor_linea = 0.6, titulo = "Gráfica 8:Componentes ciclicos filtro HP del PIB para España",subtitulo = "Variación anual en porciento", fuente = "Fuente: estimaciones  propias con datos del  Instituto Nacional de Estadísticas (INE)")
+
+```
+
+La matriz de varianzas-covarianzas son:
+
+```{r Matriz var-cov HP,message=FALSE, warning=FALSE}
+cov_mexico_hp <- cov(mex_hp_ts)
+cov_spain_hp  <- cov(esp_hp_ts)
+
+cov_matrix_mxhp <- matrix(
+  c(
+    0.0008429580, 0.0008341511, 7.741592e-04, 0.0008992762, 0.0018336752, 1.539508e-04,
+    0.0008341511, 0.0009256775, 8.358153e-04, 0.0010227887, 0.0018122351, 1.497730e-04,
+    0.0007741592, 0.0008358153, 1.027998e-03, 0.0006308393, 0.0016131036, 9.084614e-05,
+    0.0008992762, 0.0010227887, 6.308393e-04, 0.0014439279, 0.0020250442, 2.116666e-04,
+    0.0018336752, 0.0018122351, 1.613104e-03, 0.0020250442, 0.0052345621, 4.628389e-04,
+    0.0001539508, 0.0001497730, 9.084614e-05, 0.0002116666, 0.0004628389, 1.726414e-04
+  ),
+  nrow = 6, ncol = 6, byrow = TRUE
+)
+
+vars <- c("Y", "C", "Cb", "Cs", "I", "G")
+rownames(cov_matrix_mxhp) <- vars
+colnames(cov_matrix_mxhp) <- vars
+
+knitr::kable(cov_matrix_mxhp, digits = 6, caption = "Matriz de Covarianzas - México filtro HP", 
+             format.args = list(scientific = FALSE))
+
+cov_matrix_esphp <- matrix(
+  c(
+    0.0008829509, 0.0007430246, 0.0003422521, 0.0010487758, 0.0013340577, 0.0001337226,
+    0.0007430246, 0.0006544335, 0.0003172011, 0.0009131556, 0.0011423382, 0.0001368837,
+    0.0003422521, 0.0003172011, 0.0002799488, 0.0003494138, 0.0007574656, 0.0001213994,
+    0.0010487758, 0.0009131556, 0.0003494138, 0.0013438373, 0.0014406185, 0.0001490911,
+    0.0013340577, 0.0011423382, 0.0007574656, 0.0014406185, 0.0029897805, 0.0002630804,
+    0.0001337226, 0.0001368837, 0.0001213994, 0.0001490911, 0.0002630804, 0.0003133809
+  ),
+  nrow = 6, ncol = 6, byrow = TRUE
+)
+
+vars <- c("Y", "C", "Cb", "Cs", "I", "G")
+rownames(cov_matrix_esphp) <- vars
+colnames(cov_matrix_esphp) <- vars
+
+knitr::kable(cov_matrix_esphp, digits = 7, caption = "Matriz de Covarianzas - España filtro HP",
+             format.args = list(scientific = FALSE))
+
+```
+
+\newpage
+
+#### c.3. Construya la versión filtrada de las series, usando un filtro Band-Pass. . Grafique las series juntas para identificar sus movimientos comunes.
+
+```{r BP,message=FALSE, warning=FALSE}
+mexico_bp_ts <- ts(
+  apply(mex_ts_log, 2, function(x) bkfilter(x, pl = 6, pu = 32, nfix = 12)$cycle),
+  start = start(mex_ts_log),
+  frequency = frequency(mex_ts_log)
+)
+
+spain_bp_ts <- ts(
+  apply(esp_ts_log, 2, function(x) bkfilter(x, pl = 6, pu = 32, nfix = 12)$cycle),
+  start = start(esp_ts_log),
+  frequency = frequency(esp_ts_log)
+)
+
+mexico_bp_ts <- na.omit(mexico_bp_ts)
+spain_bp_ts <- na.omit(spain_bp_ts)
+```
+
+```{r BP graficas, fig.align='center',message=FALSE, warning=FALSE}
+grafica_excel(mexico_bp_ts,mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11"),y_break_by = 0.1, nombres = c("Y","C","Cb","Cs","I","G"),date_breaks = "2 years", grosor_linea = 0.6, posicion_leyenda = c(0.25,0.75), titulo = "Gráfica 9:Componentes ciclicos filtro BP del PIB para  México",subtitulo = "Variación anual en porciento", fuente = "Fuente: estimaciones propias con datos de INEGI")
+grafica_excel(spain_bp_ts,mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11"), posicion_leyenda = c(0.20,0.75),y_break_by = 0.1, nombres = c("Y","C","Cb","Cs","I","G"),date_breaks = "2 years", grosor_linea = 0.6, titulo = "Gráfica 10:Componentes ciclicos filtro BP del PIB para España",subtitulo = "Variación anual en porciento", fuente = "Fuente: estimaciones  propias con datos del  Instituto Nacional de Estadísticas (INE)")
+```
+
+La matriz de varianzas-covarianzas son:
+
+```{r Matriz var-cov BP,message=FALSE, warning=FALSE}
+cov_mexico_bp <- cov(mexico_bp_ts)
+cov_spain_bp  <- cov(spain_bp_ts)
+
+cov_mexico_bp <- matrix(
+  c(
+    0.0005482534, 0.0005789297, 5.457735e-04, 0.0006158137, 0.001112610, 1.085091e-04,
+    0.0005789297, 0.0006884786, 6.295173e-04, 0.0007531069, 0.001135643, 1.031783e-04,
+    0.0005457735, 0.0006295173, 8.755994e-04, 0.0003669684, 0.001015245, 5.134024e-05,
+    0.0006158137, 0.0007531069, 3.669684e-04, 0.0011690869, 0.001265981, 1.577316e-04,
+    0.0011126104, 0.0011356426, 1.015245e-03, 0.0012659813, 0.002691367, 2.968030e-04,
+    0.0001085091, 0.0001031783, 5.134024e-05, 0.0001577316, 0.000296803, 1.486638e-04
+  ),
+  nrow = 6, ncol = 6, byrow = TRUE
+)
+
+cov_spain_bp <- matrix(
+  c(
+    0.0008125916, 0.0006815130, 0.0003295025, 0.0009463920, 0.0013611611, 0.0001717300,
+    0.0006815130, 0.0005915430, 0.0003070774, 0.0008056984, 0.0011622853, 0.0001808812,
+    0.0003295025, 0.0003070774, 0.0002758398, 0.0003324749, 0.0008082562, 0.0001586925,
+    0.0009463920, 0.0008056984, 0.0003324749, 0.0011609291, 0.0014354024, 0.0001968767,
+    0.0013611611, 0.0011622853, 0.0008082562, 0.0014354024, 0.0032503757, 0.0003544526,
+    0.0001717300, 0.0001808812, 0.0001586925, 0.0001968767, 0.0003544526, 0.0003727924
+  ),
+  nrow = 6, ncol = 6, byrow = TRUE
+)
+
+vars <- c("Y", "C", "Cb", "Cs", "I", "G")
+for (m in list(cov_mexico_bp, cov_spain_bp)) {
+  rownames(m) <- vars
+  colnames(m) <- vars
+}
+
+knitr::kable(cov_mexico_bp, digits = 7, caption = "Matriz de Covarianzas — México filtro BP",
+             format.args = list(scientific = FALSE))
+
+knitr::kable(cov_spain_bp, digits = 7, caption = "Matriz de Covarianzas — España filtro BP",
+             format.args = list(scientific = FALSE))
+```
+
+#### c.4. Grafique la versión filtrada de las series, usando un filtro Beveridge-Nelson. 
+
+```{r BN,message=FALSE, warning=FALSE}
+# México
+mexico_log <- na.omit(mex_ts_log)
+
+# Ajustar VAR
+var_mex <- VAR(mexico_log, p = 2, type = "const")
+
+# Ciclo BN = residuales + efectos dinámicos de los rezagos
+resid_mex <- residuals(var_mex)
+
+# Aproximación del ciclo BN
+mexico_bn_ts <- ts(
+  resid_mex,  # esto ya está alineado
+  start = start(mex_ts_log),
+  frequency = frequency(mex_ts_log)
+)
+
+# España
+spain_log <- na.omit(esp_ts_log)
+
+var_esp <- VAR(spain_log, p = 2, type = "const")
+
+resid_esp <- residuals(var_esp)
+
+spain_bn_ts <- ts(
+  resid_esp,
+  start = start(esp_ts_log),
+  frequency = frequency(esp_ts_log)
+)
+
+grafica_excel(mexico_bn_ts,mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11"),posicion_leyenda = c(0.15,0.40),y_break_by = 0.1, nombres = c("Y","C","Cb","Cs","I","G"),date_breaks = "2 years", grosor_linea = 0.6, titulo = "Gráfica 11:Componentes ciclicos filtro BN del PIB para  México",subtitulo = "Variación anual en porciento", fuente = "Fuente: estimaciones propias con datos de INEGI")
+grafica_excel(spain_bn_ts,mostrar_leyenda = T, colores = c("red","blue","#1D3557","#CBAACB", "#2CA02C","#FF7F11"),posicion_leyenda = c(0.15,0.40),y_break_by = 0.1, nombres = c("Y","C","Cb","Cs","I","G"),date_breaks = "2 years", grosor_linea = 0.6, titulo = "Gráfica 12:Componentes ciclicos filtro BN del PIB para España",subtitulo = "Variación anual en porciento", fuente = "Fuente: estimaciones  propias con datos del  Instituto Nacional de Estadísticas (INE)")
+```
+
+La matriz de varianzas-covarianzas son:
+
+```{r Matriz var-cov BN,message=FALSE, warning=FALSE}
+cov_mexico_bn <- cov(mexico_bn_ts)
+cov_spain_bn  <- cov(spain_bn_ts)
+
+cov_mexico_bn <- matrix(
+  c(
+    0.0004578099, 4.494521e-04, 3.932909e-04, 5.101323e-04, 7.163060e-04, 2.983920e-05,
+    0.0004494521, 4.939814e-04, 4.352662e-04, 5.560907e-04, 7.406402e-04, 2.311572e-05,
+    0.0003932909, 4.352662e-04, 4.611249e-04, 4.074956e-04, 6.533025e-04, 2.259806e-05,
+    0.0005101323, 5.560907e-04, 4.074956e-04, 7.139877e-04, 8.351939e-04, 2.360179e-05,
+    0.0007163060, 7.406402e-04, 6.533025e-04, 8.351939e-04, 1.849022e-03, 8.277862e-05,
+    0.0000298392, 2.311572e-05, 2.259806e-05, 2.360179e-05, 8.277862e-05, 6.501783e-05
+  ),
+  nrow = 6, ncol = 6, byrow = TRUE
+)
+
+cov_spain_bn <- matrix(
+  c(
+    4.942184e-04, 4.166132e-04, 2.048232e-04, 0.0005851684, 6.158002e-04, 2.555252e-05,
+    4.166132e-04, 3.779766e-04, 1.817509e-04, 0.0005354725, 5.125706e-04, 2.032107e-05,
+    2.048232e-04, 1.817509e-04, 1.449465e-04, 0.0002130390, 2.991551e-04, 3.375259e-05,
+    5.851684e-04, 5.354725e-04, 2.130390e-04, 0.0007935342, 6.832293e-04, 1.039440e-05,
+    6.158002e-04, 5.125706e-04, 2.991551e-04, 0.0006832293, 1.095553e-03, 2.710574e-05,
+    2.555252e-05, 2.032107e-05, 3.375259e-05, 0.0000103944, 2.710574e-05, 1.058940e-04
+  ),
+  nrow = 6, ncol = 6, byrow = TRUE
+)
+
+vars <- c("Y", "C", "Cb", "Cs", "I", "G")
+rownames(cov_mexico_bn) <- vars; colnames(cov_mexico_bn) <- vars
+rownames(cov_spain_bn)  <- vars; colnames(cov_spain_bn)  <- vars
+
+knitr::kable(cov_mexico_bn, digits = 7, caption = "Matriz de Covarianzas — México filtro BN",
+             format.args = list(scientific = FALSE))
+
+knitr::kable(cov_spain_bn, digits = 7, caption = "Matriz de Covarianzas — España filtro BN",
+             format.args = list(scientific = FALSE))
+
+```
+
+#### c.5. Redacte una conclusión comparando estas distintas formas de eliminar la tendencia.
+
+La diferencia anual, mide la variación porcentual de una variable respecto al mismo período del año anterior. Este método es útil para observar movimientos relativos y elimina tendencias lineales o exponenciales básicas. Su principal ventaja es la simplicidad y la robustez, siendo fácil de interpretar. Sin embargo, su capacidad para filtrar ciclos de largo plazo es limitada, ya que solo transforma la serie en tasas de crecimiento y no captura dinámicas más complejas de la tendencia.
+
+Por su parte, ll filtro Hodrick-Prescott (HP) permite separar la serie en una tendencia suave y un ciclo de corto plazo, ajustando un parámetro de suavidad que determina qué movimientos se consideran parte de la tendencia y cuáles del ciclo. Esta técnica captura de forma intuitiva los ciclos económicos de mediano plazo, típicamente entre dos y ocho años. La ventaja del filtro H-P es su facilidad de aplicación y en la claridad con la que muestra la dinámica cíclica de la serie. No obstante, presenta limitaciones, especialmente en los extremos de la serie temporal, donde puede introducir distorsiones, y su resultado depende de manera significativa de la elección del parámetro de suavidad.
+
+El filtro Band-Pass (BP), como el tipo Baxter-King, permite aislar los componentes de la serie dentro de un rango específico de períodos, por ejemplo, ciclos de seis a treinta y dos trimestres. Este método ofrece un control más preciso sobre los ciclos de interés y filtra tanto la tendencia de largo plazo como el ruido de alta frecuencia. Su principal ventaja es la capacidad de enfocar el análisis en períodos de ciclo específicos. Sin embargo, requiere definir previamente los límites de frecuencia y puede perder observaciones en los extremos de la serie debido al efecto de borde, lo que limita ligeramente su aplicabilidad para series muy cortas.
+
+Finalmente, el enfoque de Beveridge-Nelson (BN) se basa en un modelo estadístico, típicamente un VAR o ARIMA, para descomponer la serie en una tendencia estocástica y un ciclo. La ventaja de este método es que proporciona una aproximación teóricamente consistente del componente cíclico como la desviación de la tendencia de largo plazo, lo que lo hace particularmente útil cuando se desea analizar shocks económicos ajustados por la dinámica de la serie. Su principal limitación es que depende de la especificación correcta del modelo y es más complejo de implementar y menos transparente que los filtros HP o BP.
+
+### d. Enfóquese ahora nada más a las distintas partes del consumo y al producto agregado. Grafique la relación entre cada una de las series del consumo y la del producto, es decir, grafique los puntos 
+$(\% \Delta Y_t,\% \Delta C_t)$ poniendo el consumo en el eje x, para cada tipo de consumo.
+
+```{r Scatter plots,message=FALSE, warning=FALSE}
+mex_df <- data.frame(
+  Year = time(mex_growth_ts),
+  Y = mex_growth_ts[, 1],
+  C = mex_growth_ts[, 2],
+  Cb = mex_growth_ts[, 3],
+  Cs = mex_growth_ts[, 4]
+)
+
+ggplot(mex_df, aes(x = C, y = Y)) +
+  geom_point(color = "steelblue", size = 2) +
+  labs(x = "%Δ Consumo agregado", y = "%Δ PIB", 
+       title = "México: PIB vs Consumo agregado") +
+  theme_minimal()
+
+
+ggplot(mex_df, aes(x = Cb, y = Y)) +
+  geom_point(color = "forestgreen", size = 2) +
+  labs(x = "%Δ Consumo bienes", y = "%Δ PIB", 
+       title = "México: PIB vs Consumo de bienes") +
+  theme_minimal()
+
+ggplot(mex_df, aes(x = Cs, y = Y)) +
+  geom_point(color = "darkorange", size = 2) +
+  labs(x = "%Δ Consumo servicios", y = "%Δ PIB", 
+       title = "México: PIB vs Consumo de servicios") +
+  theme_minimal()
+```
+
+En los tres gráficos de puntos, vemos que existe una relación claramente positiva entre las variaciones del ingreso y los tipos de consumo.
+
+### e. Calcule la volatilidad de las tasas de crecimiento. ¿Qué es más volátil, el ingreso o el consumo agregado? ¿Cuál de los consumos es más volátil (servicos, durables, no durables)?
+
+Aquí, la volatilidad la medimos como la desviación estándar de todo el periodo de la serie de tiempo. En el siguiente cuadro mostramos las estimaciones de la varianza y la desviación estándar. 
+
+```{r Volatilidades,message=FALSE, warning=FALSE}
+# Asegurarse que las columnas tengan nombre
+colnames(mex_growth_ts[,1:4]) <- c("Producto", "Consumo_agregado", "Bienes", "Servicios")
+
+# Convertir a data frame
+growth_df <- as.data.frame(mex_growth_ts[,1:4])
+
+# Calcular varianza y desviación estándar
+var_growth <- sapply(growth_df, var, na.rm = TRUE)
+sd_growth  <- sapply(growth_df, sd, na.rm = TRUE)
+
+# Crear tabla final
+volatility_df <- data.frame(
+  Variable = names(growth_df),
+  Varianza = round(var_growth, 6),
+  Desviacion_Estandar = round(sd_growth, 6)
+)
+
+volatility_df <- data.frame(
+  Variable            = c("$\\%\\Delta Y$", "$\\%\\Delta C$", "$\\%\\Delta C_b$", "$\\%\\Delta C_s$"),
+  Varianza            = c(18.13315, 21.60885, 27.03090, 30.67384),
+  Desviacion_Estandar = c(4.258304, 4.648532, 5.199125, 5.538397)
+)
+
+knitr::kable(volatility_df, digits = 5,
+             col.names = c("Variable", "Varianza", "Desviación Estándar"),
+             caption = "Volatilidad de las variables — México")
+```
+
+Observamos que la volatilidad del consumo de servicios es mayor, en general, que la del producto y el consumo agregado. No obstante, el consumo de bienes presenta una volatilidad similar, por lo que, estos dos componentes son altamente volatiles. 
+
+### f. Para cada uno de los tipos de consumo, estime cuatro modelos lineales: 
+$C_t=a+bY_t+\epsilon_t$, $\Delta\%C_t=a+b \Delta\%Y_t+\epsilon_t$, $\Delta\%C_t=a+b \Delta\%Y_{t-1}+\epsilon_t$ y $c_t=a+by_t+\epsilon_t$, donde las minúsculas reflejan el logaritmo de la variable en mayúscula, y reporte los valores estimados de los coeficientes, los estadísticos T, las R cuadradas, etc.
+
+Los resultados de estimar los modelos por Mínimos Cuadrados Ordinarios son:
+
+```{r Modelos,message=FALSE, warning=FALSE}
+# Asignar nombres a las series
+colnames(mex_growth_ts) <- c("Y", "C", "Cb", "Cs", "I", "G", "XN")
+colnames(mex_ts_log)    <- c("Y", "C", "Cb", "Cs", "I", "G")
+
+run_models <- function(var_name) {
+  
+  C_level    <- mex_ts[, var_name]
+  Y_level    <- mex_ts[, "Y"]
+  delta_C    <- mex_growth_ts[, var_name]
+  delta_Y    <- mex_growth_ts[, "Y"]
+  c_log      <- mex_ts_log[, var_name]
+  y_log      <- mex_ts_log[, "Y"]
+  delta_Y_l1 <- stats::lag(delta_Y, -1)
+  
+  df1 <- na.omit(data.frame(C = as.numeric(C_level), Y = as.numeric(Y_level)))
+  df2 <- na.omit(data.frame(dC = as.numeric(delta_C), dY = as.numeric(delta_Y)))
+  df3 <- na.omit(data.frame(dC = as.numeric(delta_C), dY_l1 = as.numeric(delta_Y_l1)))
+  df4 <- na.omit(data.frame(c = as.numeric(c_log), y = as.numeric(y_log)))
+  
+  list(
+    m1 = lm(C   ~ Y,     data = df1),
+    m2 = lm(dC  ~ dY,    data = df2),
+    m3 = lm(dC  ~ dY_l1, data = df3),
+    m4 = lm(c   ~ y,     data = df4)
+  )
+}
+
+fmt_model <- function(modelo, titulo) {
+  s  <- summary(modelo)
+  cf <- coef(s)
+  data.frame(
+    Modelo          = titulo,
+    `$\\beta$`      = round(cf[2, 1], 2),
+    `T($\\beta$)`   = round(cf[2, 3], 2),
+    `p($\\beta$)`   = round(cf[2, 4], 2),
+    `$\\bar{R}^2$`  = round(s$adj.r.squared, 2),
+    check.names = FALSE
+  )
+}
+
+print_tabla <- function(var_label, modelos) {
+  titulos <- c(
+    "$C_t = \\alpha + \\beta Y_t$",
+    "$\\%\\Delta C_t = \\alpha + \\beta \\%\\Delta Y_t$",
+    "$\\%\\Delta C_t = \\alpha + \\beta \\%\\Delta Y_{t-1}$",
+    "$c_t = \\alpha + \\beta y_t$"
+  )
+  tabla <- do.call(rbind, mapply(fmt_model, modelos, titulos, SIMPLIFY = FALSE))
+  knitr::kable(tabla,
+               caption    = paste0("Resultados de regresión — ", var_label),
+               escape     = FALSE,
+               align      = c("l","r","r","r","r","r","r","r","r"),
+               row.names  = FALSE)
+}
+
+# Consumo agregado
+modelos_C  <- run_models("C")
+print_tabla("Consumo agregado $C$", modelos_C)
+
+# Consumo de bienes
+modelos_Cb <- run_models("Cb")
+print_tabla("Consumo de bienes $C_b$", modelos_Cb)
+
+# Consumo de servicios
+modelos_Cs <- run_models("Cs")
+print_tabla("Consumo de servicios $C_s$", modelos_Cs)
+
+```
+### g. Explique qué se podría concluir, si fuera el caso, a cerca de la Hipótesis de Ingreso Permanente para México a partir de los coeficientes encontrados.
+
+Notamos que, en las estimaciones para los tres tipos de consumo, los coeficientes de la variable del ingreso son estadísticamente significativos y mayores a cero. Esto implica que, para el caso de Mexico, existe una relación lineal entre el consumo y el ingreso, medido como proxy con el PIB. 
+
+La hipótesis del ingreso permanente nos explica que no existe una relación de corto plazo entre el ingreso y el consumo. Esto implicaría que el ingreso no es un predictor del consumo, por lo que se esperaria que los coeficientes sean cero.
+
+Para el caso de los modelos en niveles, estas estimaciones se tienen que tomar con cautela, pues, si hacemos una inspección a las gráficas de las series, estas tienen por lo menos una raíz unitaria. Esto hace que los resultados tengan una muy alta probabilidad de ser espurios, por lo que, no se deberían de hacer análisis de inferencia con estos resultados. El mismo caso aplica para el caso de las variables en niveles pero en logaritmos, pues el logaritmo natural solo suaviza la serie, no elimina su raíz unitaria. 
+Por otro lado, los modelos en primera diferencias, podemos estar seguros que eliminan la raíz unitaria de las series, por lo que sus resultados son interpretables. Vemos que, para los tres tipos de consumo, el agregado, de bienes y de servicios, los estadísticos T, al igual que los p-values, nos sugieren que se rechace la hipótesis nula de coeficientes iguales a cero. Asi, para el caso de México, esto es evidencia en contra de la hipótesis del ingreso permanente. Esto sugiere que los hogares mexicanos no suavizan el consumo ante variaciones del ingreso, posiblemente por restricciones de liquidez o acceso limitado al crédito. Por su parte, los modelos en diferencias que usan el ingreso rezagado, sugieren que los consumidores son miopes y siguen reglas de dedo para tomar sus decisiones de consumo (no son agentes optimizadores).
+
+## 7. Estudie el acertijo del premio al riesgo' para el caso de México y de EEUU siguiendo estos pasos: **[3 horas, 0.5 puntos cada inciso]**
+
+### a. Consiga los valores anuales de IPC, el Indice de Precios y Cotizaciones de la Bolsa Mexicana de Valores, del NASDAQ y de otro índice de acciones (Eq 5: Canadá) por lo menos desde 1990.
+
+La serie del IPC se consigue del Sistema de Información Económica del Banco de México. Por su parte, para el NASDAQ Composite, se descarga la serie del Federal Reserve Economic Data. Por ultimo, para el indice accionario de Canadá, se usa el S&P TSX Composite, del Bank of Canada. 
+
+```{r Descarga y procesamiento de indices ,message=FALSE, warning=FALSE}
+# Leer cada base
+ipc <- read_excel("IPC.xlsx", sheet = "IPC")
+nasdaq <- read_excel("NASDAQ.xlsx", sheet = "Annual")
+tsx <- read_excel("S&P_TSX.xlsx", sheet = "S&PTSX")
+
+# Unir por 
+base_unificada <- ipc %>%
+  inner_join(nasdaq, by = "Year") %>%
+  inner_join(tsx, by = "Year")
+
+# Convertir a serie de tiempo
+base_ts <- ts(
+  dplyr::select(base_unificada, IPC, NASDAQ, `S&P_TSX`),
+  start = min(base_unificada$Year),
+  frequency = 1
+)
+
+grafica_excel(base_ts,mostrar_leyenda = T, colores = c("red","blue","#2CA02C"), nombres  = c("IPC","NASDAQ","S&P TSX"),y_break_by = 10000,date_breaks = "4 years", grosor_linea = 0.6, titulo = "Gráfica 1: IPC, NASDAQ Compsite y S&P TSX Composite",subtitulo = "Índice", fuente = "Fuente: elaboración propia con datos de Banco de México, Fed y Bank of Canada")
+```
+
+### b. Calcule su tasa de retorno nominal para cada año.
+
+```{r Calculo de rendimientos ,message=FALSE, warning=FALSE}
+# Calcular retornos
+retornos_df <- base_unificada %>%
+  arrange(Year) %>%
+  mutate(
+    r_IPC     = ((IPC / lag(IPC)) - 1)*100,
+    r_NASDAQ  = ((NASDAQ / lag(NASDAQ)) - 1)*100,
+    r_SP_TSX  = ((`S&P_TSX` / lag(`S&P_TSX`)) - 1)*100
+  )
+# Convertir a ts (quitamos el primer NA)
+retornos_ts <- ts(
+  retornos_df %>%
+    dplyr::select(r_IPC, r_NASDAQ, r_SP_TSX) %>%
+    na.omit(),
+  start = min(retornos_df$Year) + 1,
+  frequency = 1
+)
+
+grafica_excel(retornos_ts,mostrar_leyenda = T, posicion_leyenda = c(0.25, 0.85), colores = c("red","blue","#2CA02C"),nombres = c("IPC","NASDAQ","S&P TSX"), y_break_by = 40,date_breaks = "4 years", grosor_linea = 0.6, titulo = "Gráfica 2: Rendimiento nominal del IPC, NASDAQ Compsite y S&P TSX Composite",subtitulo = "Porciento", fuente = "Fuente: elaboración propia con datos de Banco de México, Fed y Bank of Canada")
+```
+
+### c. Consiga los valores promedio anual de la tasa de interés a un año, para el periodo que esté disponible, para los tres países.
+
+Las tasas de interés que se usan son tasas del mercado de dinero. Para México, se usa la tasa de Cetes a 364 días. Por su parte, para EEUU y Canadá, se usan sus respectivos T-Bills a 1 año.
+
+```{r Tasas de interes del mercado de dinero ,message=FALSE, warning=FALSE}
+# Leer cada base
+cete <- read_excel("CETES.xlsx", sheet = "Sheet2")
+tbill_EEUU <- read_excel("TBILL_EEUU.xlsx", sheet = "Annual")
+tbill_Canada <- read_excel("TBILL_Canada.xlsx", sheet = "Sheet1")
+
+# Unir por 
+base_tasas <- cete %>%
+  inner_join(tbill_EEUU, by = "Year") %>%
+  inner_join(tbill_Canada, by = "Year")
+
+# Convertir a serie de tiempo
+tasas_ts <- ts(
+  dplyr::select(base_tasas, CETE, `TBILL_EEUU`, `TBILL_Canada`),
+  start = min(base_tasas$Year),
+  frequency = 1
+)
+
+grafica_excel(tasas_ts,mostrar_leyenda = T, posicion_leyenda = c(0.25, 0.85), colores = c("red","blue","#2CA02C"),nombres = c("CETE a 364 días","T BILL a 1 año EE.UU.","T BILL a 1 año Canadá"), y_break_by = 1,date_breaks = "4 years", grosor_linea = 0.6, titulo = "Gráfica 3: Tasas de interes a un año",subtitulo = "Porciento", fuente = "Fuente: elaboración propia con datos de Banco de México, Fed y Bank of Canada")
+```
+
+### d. Calcule la diferencia entre el retorno del mercado de valores y el retorno de invertir a la tasa a un año.
+
+Calculamos la diferencia entre el rendimiento del mercado accionario en cada pais con respecto a una tasa libre de riesgo del mercado de dinero como: $$r_{t}^{j} - r_{t}^{LR}$$
+
+donde $r_{t}^{j}$ es la tasa de rendimiento del mercado accionario y $r_{t}^{LR}$ es la tasa libre de riesgo.
+
+```{r Excess returns ,message=FALSE, warning=FALSE}
+# Alinear ventanas de tiempo
+common_start <- max(start(retornos_ts), start(tasas_ts))
+common_end   <- max(end(retornos_ts), end(tasas_ts))
+
+retornos_alin <- window(retornos_ts, start = common_start, end = common_end)
+tasas_alin    <- window(tasas_ts,    start = common_start, end = common_end)
+
+excess_returns_ts <- ts(
+  cbind(
+    ex_IPC     = retornos_alin[, "r_IPC"]     - tasas_alin[, "CETE"],
+    ex_NASDAQ  = retornos_alin[, "r_NASDAQ"]  - tasas_alin[, "TBILL_EEUU"],
+    ex_SP_TSX  = retornos_alin[, "r_SP_TSX"]  - tasas_alin[, "TBILL_Canada"]
+  ),
+  start = common_start,
+  frequency = 1
+)
+
+grafica_excel(excess_returns_ts,mostrar_leyenda = T, posicion_leyenda = c(0.25, 0.35), colores = c("red","blue","#2CA02C"),nombres = c("México","EE.UU.","Canadá"), y_break_by = 10,date_breaks = "5 years", grosor_linea = 0.6, titulo = "Gráfica 4: Prima por riesgo",subtitulo = "Porciento", fuente = "Fuente: elaboración propia con datos de Banco de México, Fed y Bank of Canada")
+```
+
+### e. Calcule la covarianza entre dicha diferencias y  la tasa de crecimiento real del consumo agregado de cada economía.
+
+Para el consumo agregado de México, se usa la serie del consumo privado del INEGI. Para el consumo de EE.UU., se usa el gasto de consumo personal de la FRED y para Canadá, se usa el gasto de bienes finales de los hogares de la Oficina de Estadísticas de Canadá. 
+
+```{r Tasas de crecimiento del consumo anual ,message=FALSE, warning=FALSE}
+# México
+cons_mx <- read_excel("Consumo_MX.xlsx", sheet = "Consumo")
+# USA
+cons_usa <- read_excel("Consumo_EEUU.xlsx", sheet = "Annual")
+# Canadá
+cons_can <- read_excel("Consumo_Can.xlsx", sheet = "Consumption")
+
+cons_mx_ts <- ts(
+  dplyr::select(cons_mx, -Year),
+  start = min(cons_mx$Year),
+  frequency = 1
+)
+
+cons_usa_ts <- ts(
+  dplyr::select(cons_usa, -Year),
+  start = min(cons_usa$Year),
+  frequency = 1
+)
+
+cons_can_ts <- ts(
+  dplyr::select(cons_can, -Year),
+  start = min(cons_can$Year),
+  frequency = 1
+)
+```
+
+```{r Covarianza entre excess returns y crecimiento del consumo agregado ,message=FALSE, warning=FALSE}
+common_start <- max(
+  start(excess_returns_ts),
+  start(cons_mx_ts),
+  start(cons_usa_ts),
+  start(cons_can_ts)
+)
+
+common_end <- max(
+  end(excess_returns_ts),
+  end(cons_mx_ts),
+  end(cons_usa_ts),
+  end(cons_can_ts)
+)
+
+excess_alin <- window(excess_returns_ts, start = common_start, end = common_end)
+
+g_mx  <- window(cons_mx_ts,  start = common_start, end = common_end)
+g_eeuu <- window(cons_usa_ts, start = common_start, end = common_end)
+g_can <- window(cons_can_ts, start = common_start, end = common_end)
+
+cov_mx  <- cov(excess_alin[, "ex_IPC"], g_mx)
+cov_usa <- cov(excess_alin[, "ex_NASDAQ"], g_eeuu)
+cov_can <- cov(excess_alin[, "ex_SP_TSX"], g_can)
+
+cov_mx  <- cov_mx/100
+cov_usa <- cov_usa/100
+cov_can <- cov_can/100
+```
+
+```{r Cuadro covarianzas consumo agregado,message=FALSE, warning=FALSE}
+tabla_cov_1 <- data.frame(
+  Pais = c("México", "EE.UU.", "Canadá"),
+  Covarianza = c(cov_mx[1], cov_usa[1], cov_can[1])
+)
+
+kable(
+  tabla_cov_1,
+  format = "latex",
+  booktabs = TRUE,
+  digits = 6,
+  align = c("l", "c"),
+  caption = "Covarianza entre excess returns y crecimiento del consumo agregado",
+  label = "tab:covarianza"
+) %>%
+  kable_styling(
+    latex_options = c("hold_position"),
+    position = "center",
+    font_size = 11
+  ) %>%
+  footnote(general = "Estimaciones propias.", general_title = "Fuente: ", threeparttable = TRUE
+  )
+```
+
+En el cuadro anterior, se muestran las covarianzas entre el excess return y el consumo agregado de cada país.
+
+### f. Calcule la covarianza entre dicha diferencias y  la tasa de crecimiento real del consumo de bienes durables y luego de servicios de cada economía.
+
+Del inciso e., las covarianzas se muestran en el siguiente cuadro. 
+
+```{r Cuadro covarianzas consumo de bienes durables y de servicios,message=FALSE, warning=FALSE}
+tabla_cov_2 <- data.frame(
+  Covarianza = c(cov_mx[,2:3], cov_usa[,2:3], cov_can[,2:3])
+)
+
+colnames(tabla_cov_2) <- c("Covarianza")
+rownames(tabla_cov_2) <- c("Bienes durables MX","Servicios MX","Bienes durables EE.UU.","Servicios EE.UU.","Bienes durables Canadá","Servicios Canadá")
+
+knitr::kable(tabla_cov_2, format = "latex", booktabs = TRUE, caption = "Covarianza entre excess returns y crecimiento bienes durables y servicios")%>%
+kable_styling(latex_options = "HOLD_position")%>%
+footnote(general=" Estimaciones propias ",
+         general_title="Fuente:")
+```
+
+### g. Calcule el valor de aversión relativa al riesgo que implican estos números, dado el supuesto de una utilidad con forma ARRC.
+
+Con una función de utilidad de aversión al riesgo relativa constante, la diferencia promedio entre dos activos financieros es de: $$E_t(r_{t}^j)-E_t(r_{t}^{LR})=\theta Cov(r_{t}^j-r_{t}^{LR},g_{t}^{c})$$
+
+donde $g_{t}^{c}$ es la tasa de crecimiento del consumo. 
+
+De esta forma, el coeficiente de aversión al riesgo se estima como: $$\theta= \frac {E_t(r_{t}^j)-E_t(r_{t}^{LR})}{Cov(r_{t}^j-r_{t}^{LR},g_{t}^{c})} = \frac {\frac{1}{T}\sum_{t=1}^{T} r_{t}^j-r_{t}^{LR}}{Cov(r_{t}^j-r_{t}^{LR},g_{t}^{c})}$$ 
+
+```{r Coeficiente de aversion al riesgo consumo bienes totales durables y servicios,message=FALSE, warning=FALSE}
+## Promedio del excess return
+
+mean_mx  <- mean(excess_alin[, "ex_IPC"])
+mean_usa <- mean(excess_alin[, "ex_NASDAQ"])
+mean_can <- mean(excess_alin[, "ex_SP_TSX"])
+
+# Coeficiente de aversion al riesgo
+
+theta_mx  <- mean_mx  / cov_mx
+theta_usa <- mean_usa / cov_usa
+theta_can <- mean_can / cov_can
+```
+
+```{r Cuadro coeficiente de aversion al riesgo 1,message=FALSE, warning=FALSE}
+tabla_coef_theta <- data.frame(
+  theta = c(theta_mx[,1:3], theta_usa[,1:3], theta_can[,1:3])
+)
+
+colnames(tabla_coef_theta) <- c("Coeficiente de aversión al riesgo")
+rownames(tabla_coef_theta) <- c("Agregado MX","Bienes durables MX","Servicios MX","Agregado EE.UU.","Bienes durables EE.UU.","Servicios EE.UU.","Agregado Canadá","Bienes durables Canadá","Servicios Canadá")
+
+knitr::kable(tabla_coef_theta, format = "latex", booktabs = TRUE, caption = "Coeficiente de aversión al riesgo estimado")%>%
+kable_styling(latex_options = "HOLD_position")%>%
+footnote(general=" Estimaciones propias ",
+         general_title="Fuente:")
+```
+
+### h. Para el caso de México, calcule la covarianza entre dicha diferencias y  la tasa de crecimiento real del consumo agregado DE BIENES IMPORTADOS de México.
+
+De los incisos anteriores, la covarianza entre la diferencia de rendimientos y el crecimiento del consumo de bienes importados es 0.6607575.
+
+### i. Calcule el valor de aversión relativa al riesgo que implican estos números, dado el supuesto de una utilidad con forma ARRC.
+
+Para el caso del consumo de los bienes importados, el coeficiente de aversion al riesgo es 5.054762.
+
+### j. Interprete sus resultados.
+
+Queremos observar si en los datos para Mexico, EE.UU. y Canada, se hace presente el equity premium puzzle. 
+
+En el caso de México, los valores estimados del coeficiente de aversión relativa al riesgo muestran un patrón que es consistente con buena parte de la evidencia empírica para economías emergentes. Por un lado, cuando se utiliza el consumo agregado, el valor de $\theta\approx13.9$ se ubica por encima de los rangos típicamente considerados plausibles (entre 1 y 10), lo que sugiere la presencia del equity premium puzzle, aunque en una magnitud moderada. Este resultado puede entenderse a la luz de las características estructurales de la economía mexicana pues, aunque existe cierto grado de suavización del consumo, este es incompleto debido a restricciones de liquidez, informalidad y acceso desigual a mercados financieros. En contraste, cuando se emplean componentes más volátiles del consumo, como los bienes durables $\theta\approx5.6$ o los bienes importados $\theta\approx5.05$, los valores estimados caen dentro de rangos considerados razonables, lo cual es consistente con el hecho de que estos componentes son más procíclicos y están más estrechamente vinculados a las fluctuaciones del ingreso. Por otro lado, el consumo de servicios arroja un valor elevado $\theta\approx23.5$, lo cual se explica porque este componente es mucho más estable en el tiempo y presenta una covarianza reducida con los retornos accionarios. En conjunto, estos resultados sugieren que, para México, el equity premium puzzle depende críticamente de la medida de consumo utilizada y que el modelo estándar de preferencias CRRA puede ser más adecuado cuando se consideran componentes de consumo más sensibles al ciclo económico.
+
+En Estados Unidos, los resultados reflejan de manera mucho más clara el problema clásico del equity premium puzzle. En particular, el valor de $\theta\approx70.4$ utilizando consumo agregado excede incluso los rangos reportados en el trabajo seminal de R. Mehra y E. Prescott (1985), quienes encuentran que se requieren valores del orden de 30 a 50 para reconciliar el modelo con los datos. Este resultado sugiere que, en el periodo analizado, la covarianza entre consumo agregado y retornos accionarios es particularmente baja, lo que obliga al modelo a compensar mediante un parámetro de aversión al riesgo excesivamente alto. Esta situación se agrava dramáticamente al considerar el consumo de servicios, donde el valor estimado $\theta\approx1,082$ es claramente implausible desde cualquier perspectiva económica. Este resultado extremo puede interpretarse como evidencia de que el consumo de servicios es altamente suavizado (posiblemente debido al alto grado de desarrollo financiero, acceso al crédito y mecanismos de aseguramiento) y, por tanto, prácticamente no co-varía con los rendimientos de los activos riesgosos. En contraste, al utilizar el consumo de bienes durables $\theta\approx15.2$, el coeficiente disminuye considerablemente, acercándose a valores más razonables y en línea con trabajos como el de M. Yogo (2006), quien muestra que el uso de componentes más volátiles del consumo puede mitigar el equity premium puzzle. En suma, los resultados para Estados Unidos confirman que el problema no radica únicamente en la magnitud de los rendimientos accionarios, sino en la incapacidad del consumo agregado, particularmente en economías altamente desarrolladas, para capturar adecuadamente el riesgo relevante.
+
+Por ultimo, para el caso de Canadá, se presenta un caso intermedio entre México y Estados Unidos. Los valores estimados del coeficiente de aversión al riesgo son elevados en todos los casos: $\theta\approx37.3$ para consumo agregado, $\theta\approx23.0$ para durables y $\theta\approx35.2$ para servicios. Estos resultados sugieren que, incluso al considerar componentes más volátiles del consumo, la covarianza con los retornos accionarios sigue siendo relativamente baja. Una posible explicación radica en la estructura económica canadiense, caracterizada por una alta exposición a shocks externos (particularmente relacionados con commodities) que afectan los mercados financieros de manera distinta al consumo doméstico. Además, al igual que en Estados Unidos, Canadá cuenta con un sistema financiero desarrollado y políticas de estabilización que contribuyen a suavizar el consumo, reduciendo su sensibilidad a las fluctuaciones del mercado accionario. En consecuencia, el modelo CCAPM enfrenta dificultades similares para generar predicciones realistas, lo que se traduce en valores elevados de $\theta$. En conjunto, estos resultados indican que el equity premium puzzle también está presente en Canadá, aunque de forma menos extrema que en Estados Unidos, y refuerzan la idea de que factores estructurales desempeñan un papel crucial en la relación entre consumo y retornos.
+
+## 8. Finalmente, utilice el método del árbol binomial en dos etapas para, primero, explicar el precio P = 200 de un activo y, después, valuar un call sobre dicho activo, con precio de ejercicio $K=P-5N$ donde N es el número de su equipo, (Eq. 5: N = 5) asumiendo una tasa de interés de 5 por ciento: **[1 horas, 2 puntos]**
+
+Supongamos que tenemos el precio spot de un activo financiero, $P$, que después de un periodo $(t+\delta t)$, con probabilidad $q$ el precio del activo sube a $P_u$, mientras que con una probabilidad $(1-q)$ el precio baja a $P_d$. 
+
+En donde, en un ambiente sin arbitraje, la probabilidad riesgo-neutral de que suceda el evento u, es:
+
+$$q = \frac{e^{r\Delta{t}}-d}{u-d}$$
+
+De igual forma, el valor de un derivado financiero es su valor esperado en un mundo neutral al riesgo. Para el caso de un árbol binomial de n pasos, el valor de una opción call larga con precio de ejercicio $K$ es:
+
+$$C_{n,j}=[0,P_{n,j}K]$$
+Donde $P_{n,j}$ es el precio final del activo en el estado $j$. Luego, cada paso hacia atrás se calcula como el valor de la expectativa descontada de sus próximos pasos.
+
+$$C_{i,j} = e^{-r\Delta{t}}(qC_{i+1,j+1} + (1-q)C_{i+1,j})$$
+De esta forma, para la compra de una call con precio de ejercicio de $K = 200 - 5*5 + 175$ sobre un activo activo subyacente con precio inicial $P_0 = 200$, tasa de interes libre de riesgo de $r = 0.05$ anual tenemos:
+
+
+```{r Parametros fijos ,message=FALSE, warning=FALSE}
+# 1. Parámetros fijos
+P  <- 200
+N  <- 5
+K  <- P - 5 * N          # Precio de ejercicio = 175
+r  <- 0.05               # Tasa libre de riesgo
+T  <- 1                  # Horizonte total (1 año)
+n  <- 2                  # Número de etapas
+dt <- T / n              # Duración de cada etapa (0.5 años)
+```
+
+```{r Volatilidad y factores de evolucion del precio ,message=FALSE, warning=FALSE}
+# 2. Volatilidad aleatoria (simulada)
+set.seed(NULL)           # semilla distinta en cada ejecución
+sigma <- runif(1, 0.10, 0.40)
+
+# 3. Factores u y d de acuerdo con Cox, Ross, and Rubinstein (1979).
+#  u = e^(sigma * sqrt(dt))   →  factor de alza
+#  d = 1/u                    →  factor de baja 
+u <- exp(sigma * sqrt(dt))
+d <- 1 / u
+```
+
+```{r Probabilidades y arbol ,message=FALSE, warning=FALSE}
+# 4. Probabilidad neutral al riesgo
+q <- (exp(r * dt) - d) / (u - d)
+
+# 5. Árbol del activo subyacente 
+S0  <- P
+Su  <- S0 * u
+Sd  <- S0 * d
+Suu <- Su * u
+Sud <- Su * d
+Sdd <- Sd * d
+```
+
+```{r Pagos de la call larga y proceso de induccion ,message=FALSE, warning=FALSE}
+# 6. Payoffs del call en t = 2
+Cuu <- max(Suu - K, 0)
+Cud <- max(Sud - K, 0)
+Cdd <- max(Sdd - K, 0)
+
+# 7. Inducción
+R   <- exp(r * dt)       # factor de descuento por etapa
+Cu  <- (q * Cuu + (1 - q) * Cud) / R
+Cd  <- (q * Cud + (1 - q) * Cdd) / R
+C0  <- (q * Cu  + (1 - q) * Cd)  / R
+```
+
+```{r Funcion para grafica de arbol ,message=FALSE, warning=FALSE}
+## Funcion grafica del arbol
+
+graficar_arbol <- function(etiq_t0, etiq_t1, etiq_t2, titulo,
+                           col_nodo0, col_nodo1u, col_nodo1d,
+                           col_nodo2uu, col_nodo2ud, col_nodo2dd) {
+  
+  col_u  <- "#1D9E75"
+  col_d  <- "#D85A30"
+  
+  plot(NA,
+       xlim = c(-0.45, 2.6), ylim = c(-2.75, 2.75),
+       xlab = "", ylab = "", axes = FALSE,
+       main = titulo, cex.main = 1.05, font.main = 2)
+  
+  for (t in 0:2)
+    text(t, -2.55, paste0("t = ", t), col = "gray55", cex = 0.78, font = 2)
+  
+  segments(0,  0, 1,  1,  col = col_u, lwd = 2)
+  segments(0,  0, 1, -1,  col = col_d, lwd = 2)
+  segments(1,  1, 2,  2,  col = col_u, lwd = 2)
+  segments(1,  1, 2,  0,  col = col_d, lwd = 2)
+  segments(1, -1, 2,  0,  col = col_u, lwd = 2)
+  segments(1, -1, 2, -2,  col = col_d, lwd = 2)
+  
+  text(0.47,  0.62, "u", col = col_u, cex = 0.82, font = 2)
+  text(0.47, -0.62, "d", col = col_d, cex = 0.82, font = 2)
+  text(1.47,  1.62, "u", col = col_u, cex = 0.82, font = 2)
+  text(1.52,  0.62, "d", col = col_d, cex = 0.82, font = 2)
+  text(1.47, -0.38, "u", col = col_u, cex = 0.82, font = 2)
+  text(1.47, -1.62, "d", col = col_d, cex = 0.82, font = 2)
+  
+  nodo <- function(x, y, l1, l2, bg, borde, c1, c2) {
+    w <- 0.37; h <- 0.30
+    rect(x-w, y-h, x+w, y+h, col = bg, border = borde, lwd = 1.2)
+    text(x, y + 0.10, l1, cex = 0.60, font = 2, col = c1)
+    text(x, y - 0.10, l2, cex = 0.55, font = 1, col = c2)
+  }
+  
+  nodo(0,  0, etiq_t0[1], etiq_t0[2], col_nodo0[1],   col_nodo0[2],   col_nodo0[3],   col_nodo0[4])
+  nodo(1,  1, etiq_t1[1], etiq_t1[2], col_nodo1u[1],  col_nodo1u[2],  col_nodo1u[3],  col_nodo1u[4])
+  nodo(1, -1, etiq_t1[3], etiq_t1[4], col_nodo1d[1],  col_nodo1d[2],  col_nodo1d[3],  col_nodo1d[4])
+  nodo(2,  2, etiq_t2[1], etiq_t2[2], col_nodo2uu[1], col_nodo2uu[2], col_nodo2uu[3], col_nodo2uu[4])
+  nodo(2,  0, etiq_t2[3], etiq_t2[4], col_nodo2ud[1], col_nodo2ud[2], col_nodo2ud[3], col_nodo2ud[4])
+  nodo(2, -2, etiq_t2[5], etiq_t2[6], col_nodo2dd[1], col_nodo2dd[2], col_nodo2dd[3], col_nodo2dd[4])
+  
+  legend("topleft", bty = "n", cex = 0.76,
+         legend = c(sprintf("sigma = %.2f%%", sigma*100),
+                    sprintf("u = %.4f", u),
+                    sprintf("d = %.4f", d),
+                    sprintf("q = %.4f", q)),
+         col = c("gray40", col_u, col_d, "gray40"),
+         lty = c(NA, 1, 1, NA), lwd = 2, pch = NA)
+}
+```
+
+```{r Grafica de arboles ,message=FALSE, warning=FALSE}
+## Grafica arboles 
+
+par(mfrow = c(1, 2), mar = c(2, 1, 3, 1), bg = "white")
+
+# Activo subyacente
+graficar_arbol(
+  etiq_t0   = c(sprintf("S0 = $%.2f", S0),  "Hoy"),
+  etiq_t1   = c(sprintf("Su = $%.2f", Su),  sprintf("+%.1f%%", (u-1)*100),
+                sprintf("Sd = $%.2f", Sd),  sprintf("%.1f%%",  (d-1)*100)),
+  etiq_t2   = c(sprintf("Suu=$%.2f", Suu), sprintf("+%.1f%%", (u^2-1)*100),
+                sprintf("Sud=$%.2f", Sud), sprintf("+%.1f%%", (u*d-1)*100),
+                sprintf("Sdd=$%.2f", Sdd), sprintf("%.1f%%",  (d^2-1)*100)),
+  titulo      = sprintf("Activo  P = $%g | sigma = %.1f%%", P, sigma*100),
+  col_nodo0   = c("#E6F1FB","#378ADD","#042C53","#185FA5"),
+  col_nodo1u  = c("#E1F5EE","#1D9E75","#04342C","#0F6E56"),
+  col_nodo1d  = c("#FAECE7","#D85A30","#4A1B0C","#993C1D"),
+  col_nodo2uu = c("#E1F5EE","#1D9E75","#04342C","#0F6E56"),
+  col_nodo2ud = c("#F1EFE8","#888780","#2C2C2A","#5F5E5A"),
+  col_nodo2dd = c("#FAECE7","#D85A30","#4A1B0C","#993C1D")
+)
+
+# Call europea
+graficar_arbol(
+  etiq_t0   = c(sprintf("C0 = $%.2f", C0),  "Precio call"),
+  etiq_t1   = c(sprintf("Cu = $%.2f", Cu),  "No ejercicio",
+                sprintf("Cd = $%.2f", Cd),  "No ejercicio"),
+  etiq_t2   = c(sprintf("Cuu=$%.2f", Cuu), sprintf("max(%.0f-K)", Suu),
+                sprintf("Cud=$%.2f", Cud), sprintf("max(%.0f-K)", Sud),
+                sprintf("Cdd=$%.2f", Cdd), sprintf("max(%.0f-K)", Sdd)),
+  titulo      = sprintf("Long-Call europea  K = $%g | r = %.0f%%", K, r*100),
+  col_nodo0   = c("#E1F5EE","#1D9E75","#04342C","#0F6E56"),
+  col_nodo1u  = c("#E1F5EE","#1D9E75","#04342C","#0F6E56"),
+  col_nodo1d  = c("#FAEEDA","#EF9F27","#412402","#854F0B"),
+  col_nodo2uu = c("#E1F5EE","#1D9E75","#04342C","#0F6E56"),
+  col_nodo2ud = c(ifelse(Cud > 0,"#FAEEDA","#FCEBEB"),
+                  ifelse(Cud > 0,"#EF9F27","#E24B4A"),
+                  ifelse(Cud > 0,"#412402","#501313"),
+                  ifelse(Cud > 0,"#854F0B","#A32D2D")),
+  col_nodo2dd = c("#FCEBEB","#E24B4A","#501313","#A32D2D")
+)
+
+par(mfrow = c(1, 1))
+```
